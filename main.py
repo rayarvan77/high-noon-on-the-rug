@@ -61,6 +61,23 @@ def check_ihdr(payload):
     return width, height
 
 
+def check_iend(payload):
+    """Confirm the file actually ends with the PNG IEND chunk.
+
+    A picture can carry a perfect header yet still be cut short
+    during a copy or upload. The closing chunk is always the same
+    twelve bytes -- zero length, the letters IEND, and its fixed
+    CRC -- so anything else at the tail means the duel arrived
+    incomplete and should not be handed over as the entry.
+    """
+    trailer = b"\x00\x00\x00\x00IEND\xaeB`\x82"
+    if not payload.endswith(trailer):
+        raise ArtworkProblem(
+            "standoff.png does not end with an IEND chunk; "
+            "the file looks truncated"
+        )
+
+
 def load_artwork():
     """Read the picture and enforce the entry's size limits."""
     try:
@@ -75,6 +92,7 @@ def load_artwork():
         )
 
     width, height = check_ihdr(payload)
+    check_iend(payload)
     if (width, height) != (WANTED_WIDTH, WANTED_HEIGHT):
         raise ArtworkProblem(
             f"expected a {WANTED_WIDTH}x{WANTED_HEIGHT} picture, "
